@@ -1,0 +1,237 @@
+<div class="absolute top-4 right-4 bottom-4 z-[1001] w-full max-w-sm flex flex-col gap-0 animate-slideUp pointer-events-auto"
+     style="animation: slideUp 0.3s ease-out;">
+
+  <div class="glass-card flex flex-col h-full overflow-hidden glow-cyan">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between p-4 border-b border-fs-border flex-shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-fs-cyan bg-opacity-15 flex items-center justify-center">
+          <svg class="w-4 h-4 text-fs-cyan" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2L6 10h3v7l-3 1.5V21l6-2 6 2v-2.5L15 17v-7h3L12 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-fs-text font-bold text-sm font-mono tracking-wider">
+            {{ flight.callsign || flight.icao24 | uppercase }}
+          </h3>
+          <p class="text-fs-muted text-xs font-mono">{{ flight.icao24 | uppercase }}</p>
+        </div>
+      </div>
+      <button (click)="close.emit()"
+              class="w-7 h-7 rounded-lg bg-white bg-opacity-5 hover:bg-opacity-10 flex items-center justify-center transition-colors">
+        <svg class="w-4 h-4 text-fs-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Scrollable content -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+      <!-- Loading state -->
+      @if (loading) {
+        <div class="flex flex-col items-center justify-center py-12 gap-3">
+          <div class="spinner"></div>
+          <p class="text-fs-muted text-xs font-mono animate-pulse">Fetching aircraft data...</p>
+        </div>
+      } @else {
+
+        <!-- Live Flight Stats -->
+        <div>
+          <p class="text-xs text-fs-muted font-mono uppercase tracking-widest mb-2">Live Data</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-fs-navy rounded-lg p-3 border border-fs-border">
+              <p class="text-xs text-fs-muted mb-1">Altitude</p>
+              <p class="text-fs-cyan font-mono font-semibold text-sm">{{ formatAlt(flight.baroAltitude) }}</p>
+            </div>
+            <div class="bg-fs-navy rounded-lg p-3 border border-fs-border">
+              <p class="text-xs text-fs-muted mb-1">Speed</p>
+              <p class="text-fs-cyan font-mono font-semibold text-sm">{{ formatSpeed(flight.velocity) }}</p>
+            </div>
+            <div class="bg-fs-navy rounded-lg p-3 border border-fs-border">
+              <p class="text-xs text-fs-muted mb-1">Heading</p>
+              <p class="text-fs-text font-mono text-sm">{{ formatHeading(flight.trueTrack) }}</p>
+            </div>
+            <div class="bg-fs-navy rounded-lg p-3 border border-fs-border">
+              <p class="text-xs text-fs-muted mb-1">Vertical</p>
+              <p class="font-mono text-sm" [class]="getVerticalColor(flight.verticalRate)">
+                {{ getVerticalTrend(flight.verticalRate) }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Aircraft Info -->
+        @if (detail) {
+          <div>
+            <p class="text-xs text-fs-muted font-mono uppercase tracking-widest mb-2">Aircraft Info</p>
+            <div class="bg-fs-navy rounded-lg border border-fs-border overflow-hidden">
+              @if (detail.registration) {
+                <div class="flex justify-between items-center px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                  <span class="text-xs text-fs-muted">Registration</span>
+                  <span class="text-fs-text font-mono text-xs font-semibold">{{ detail.registration }}</span>
+                </div>
+              }
+              @if (detail.model) {
+                <div class="flex justify-between items-center px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                  <span class="text-xs text-fs-muted">Aircraft Type</span>
+                  <span class="text-fs-text text-xs text-right max-w-[60%]">{{ detail.model }}</span>
+                </div>
+              }
+              @if (detail.manufacturerName) {
+                <div class="flex justify-between items-center px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                  <span class="text-xs text-fs-muted">Manufacturer</span>
+                  <span class="text-fs-text text-xs">{{ detail.manufacturerName }}</span>
+                </div>
+              }
+              @if (detail.operator || detail.registeredOwners) {
+                <div class="flex justify-between items-center px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                  <span class="text-xs text-fs-muted">Operator</span>
+                  <span class="text-fs-text text-xs text-right max-w-[60%]">{{ detail.operator || detail.registeredOwners }}</span>
+                </div>
+              }
+              @if (detail.yearBuilt) {
+                <div class="flex justify-between items-center px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                  <span class="text-xs text-fs-muted">Year Built</span>
+                  <span class="text-fs-text font-mono text-xs">{{ detail.yearBuilt }}</span>
+                </div>
+              }
+              @if (detail.aircraftAge != null) {
+                <div class="flex justify-between items-center px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                  <span class="text-xs text-fs-muted">Age</span>
+                  <span class="text-fs-text font-mono text-xs">{{ detail.aircraftAge }} years</span>
+                </div>
+              }
+              @if (detail.icaoTypeCode) {
+                <div class="flex justify-between items-center px-3 py-2.5">
+                  <span class="text-xs text-fs-muted">ICAO Type</span>
+                  <span class="text-xs font-mono px-2 py-0.5 bg-fs-blue bg-opacity-20 text-fs-blue rounded">
+                    {{ detail.icaoTypeCode }}
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Flight details -->
+          <div>
+            <p class="text-xs text-fs-muted font-mono uppercase tracking-widest mb-2">Flight Details</p>
+            <div class="bg-fs-navy rounded-lg border border-fs-border overflow-hidden">
+              <div class="flex justify-between items-center px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                <span class="text-xs text-fs-muted">Origin Country</span>
+                <span class="text-fs-text text-xs">{{ detail.originCountry || flight.originCountry || '—' }}</span>
+              </div>
+              @if (flight.squawk) {
+                <div class="flex justify-between items-center px-3 py-2.5">
+                  <span class="text-xs text-fs-muted">Squawk</span>
+                  <span class="text-fs-text font-mono text-xs">{{ flight.squawk }}</span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Photos -->
+          @if (detail.photos && detail.photos.length > 0) {
+            <div>
+              <p class="text-xs text-fs-muted font-mono uppercase tracking-widest mb-2">Photos</p>
+              <div class="relative rounded-lg overflow-hidden border border-fs-border" style="aspect-ratio: 16/9;">
+                <img [src]="detail.photos[activePhoto].thumbnailUrl"
+                     [alt]="detail.registration || flight.icao24"
+                     class="w-full h-full object-cover">
+                @if (detail.photos[activePhoto].photographer) {
+                  <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black to-transparent px-3 py-2">
+                    <p class="text-white text-xs opacity-75">© {{ detail.photos[activePhoto].photographer }}</p>
+                  </div>
+                }
+              </div>
+              @if (detail.photos.length > 1) {
+                <div class="flex gap-1.5 mt-2">
+                  @for (photo of detail.photos; track $index) {
+                    <button (click)="activePhoto = $index"
+                            class="flex-1 h-12 rounded overflow-hidden border-2 transition-colors"
+                            [class]="activePhoto === $index ? 'border-fs-cyan' : 'border-fs-border'">
+                      <img [src]="photo.thumbnailUrl" class="w-full h-full object-cover">
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+
+        <!-- Route -->
+        @if (detail && (detail.origin || detail.destination)) {
+          <div>
+            <p class="text-xs text-fs-muted font-mono uppercase tracking-widest mb-2">Route</p>
+            <div class="bg-fs-navy rounded-lg border border-fs-border overflow-hidden">
+              @if (detail.origin) {
+                <div class="flex items-center gap-3 px-3 py-2.5 border-b border-fs-border border-opacity-50">
+                  <div class="w-6 h-6 rounded-full bg-fs-green bg-opacity-20 flex items-center justify-center flex-shrink-0">
+                    <span class="text-fs-green text-xs">↑</span>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs text-fs-muted">Departure</p>
+                    <p class="text-fs-text text-xs font-semibold truncate">
+                      {{ detail.origin.iataCode ?? detail.origin.icaoCode }} — {{ detail.origin.name }}
+                    </p>
+                    <p class="text-fs-muted text-xs truncate">{{ detail.origin.municipality }}, {{ detail.origin.countryName }}</p>
+                  </div>
+                </div>
+              }
+              @if (detail.destination) {
+                <div class="flex items-center gap-3 px-3 py-2.5">
+                  <div class="w-6 h-6 rounded-full bg-fs-orange bg-opacity-20 flex items-center justify-center flex-shrink-0">
+                    <span class="text-fs-orange text-xs">↓</span>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs text-fs-muted">Destination</p>
+                    <p class="text-fs-text text-xs font-semibold truncate">
+                      {{ detail.destination.iataCode ?? detail.destination.icaoCode }} — {{ detail.destination.name }}
+                    </p>
+                    <p class="text-fs-muted text-xs truncate">{{ detail.destination.municipality }}, {{ detail.destination.countryName }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Coordinates -->
+        <div class="bg-fs-navy rounded-lg border border-fs-border px-3 py-2.5">
+          <p class="text-xs text-fs-muted mb-1">Position</p>
+          <p class="text-xs font-mono text-fs-text">
+            {{ flight.latitude.toFixed(4) }}° N, {{ flight.longitude.toFixed(4) }}° E
+          </p>
+        </div>
+      }
+    </div>
+
+    <!-- Footer: Spot Button veya bilgi -->
+    <div class="p-4 border-t border-fs-border flex-shrink-0">
+      @if (!flight.onGround) {
+        <!-- Havadaki uçak — spot edilemez -->
+        <div class="flex items-center justify-center gap-2 py-2 rounded-lg bg-fs-navy border border-fs-border">
+          <svg class="w-4 h-4 text-fs-muted" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2L6 10h3v7l-3 1.5V21l6-2 6 2v-2.5L15 17v-7h3L12 2z"/>
+          </svg>
+          <span class="text-fs-muted text-xs">Havadaki uçaklar spotlanamaz</span>
+        </div>
+      } @else if (isLoggedIn) {
+        <a [routerLink]="['/spot']" [queryParams]="getSpotQueryParams()"
+           class="btn-primary w-full flex items-center justify-center gap-2 text-sm">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+          </svg>
+          Spot This Aircraft
+        </a>
+      } @else {
+        <a routerLink="/login"
+           class="btn-secondary w-full flex items-center justify-center gap-2 text-sm">
+          Sign in to spot
+        </a>
+      }
+    </div>
+  </div>
+</div>

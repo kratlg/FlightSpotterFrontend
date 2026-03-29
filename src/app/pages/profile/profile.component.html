@@ -1,0 +1,173 @@
+<div class="min-h-[calc(100vh-57px)] py-10 px-4 page-enter">
+  <div class="max-w-6xl mx-auto">
+
+    @if (loading() && !user()) {
+      <div class="flex justify-center py-20">
+        <div class="spinner"></div>
+      </div>
+    } @else if (user()) {
+
+      <!-- Profile Header -->
+      <div class="glass-card p-6 mb-8 glow-cyan">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+
+          <!-- Avatar -->
+          <div class="w-16 h-16 rounded-2xl bg-fs-cyan bg-opacity-15 border border-fs-cyan border-opacity-30
+                      flex items-center justify-center flex-shrink-0">
+            <span class="text-2xl font-bold text-fs-cyan">
+              {{ (user()!.displayName || user()!.username)[0].toUpperCase() }}
+            </span>
+          </div>
+
+          <!-- Info -->
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-3 flex-wrap">
+              <h1 class="text-2xl font-bold text-fs-text">{{ user()!.displayName || user()!.username }}</h1>
+              @if (isOwnProfile()) {
+                <span class="badge bg-fs-cyan bg-opacity-15 text-fs-cyan border border-fs-cyan border-opacity-30">Sen</span>
+              }
+            </div>
+            <p class="text-fs-muted text-sm font-mono">&#64;{{ user()!.username }}</p>
+            @if (user()!.bio) {
+              <p class="text-fs-text text-sm mt-2">{{ user()!.bio }}</p>
+            }
+          </div>
+
+          <!-- Stats & Actions -->
+          <div class="flex items-center gap-4 flex-shrink-0">
+            <div class="text-center">
+              <p class="text-xl font-bold font-mono text-fs-cyan">{{ totalElements() }}</p>
+              <p class="text-xs text-fs-muted">Spot</p>
+            </div>
+
+            <button (click)="shareProfile()"
+                    class="flex items-center gap-2 px-4 py-2 rounded-lg border transition-all duration-200 text-sm"
+                    [class]="linkCopied() ? 'border-fs-green text-fs-green' : 'border-fs-border text-fs-muted hover:border-fs-cyan hover:text-fs-cyan'">
+              @if (linkCopied()) {
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+                Kopyalandı!
+              } @else {
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                </svg>
+                Profili Paylaş
+              }
+            </button>
+
+            @if (isOwnProfile()) {
+              <a routerLink="/collection"
+                 class="btn-primary text-sm py-2 px-4">
+                Koleksiyonum
+              </a>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Spots -->
+      @if (loading()) {
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          @for (i of [1,2,3,4,5,6,7,8]; track i) {
+            <div class="glass-card overflow-hidden animate-pulse">
+              <div class="bg-fs-navy aspect-video"></div>
+              <div class="p-3 space-y-2">
+                <div class="h-4 bg-fs-navy rounded w-3/4"></div>
+                <div class="h-3 bg-fs-navy rounded w-1/2"></div>
+              </div>
+            </div>
+          }
+        </div>
+      } @else if (spots().length === 0) {
+        <div class="flex flex-col items-center py-20 gap-4 text-center">
+          <svg class="w-14 h-14 text-fs-muted" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2L6 10h3v7l-3 1.5V21l6-2 6 2v-2.5L15 17v-7h3L12 2z"/>
+          </svg>
+          <p class="text-fs-muted">
+            @if (isOwnProfile()) { Henüz koleksiyonun boş. } @else { Bu kullanıcının henüz spotu yok. }
+          </p>
+          @if (isOwnProfile()) {
+            <a routerLink="/spot" class="btn-primary">İlk Spotunu Ekle</a>
+          }
+        </div>
+      } @else {
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          @for (spot of spots(); track spot.id) {
+            <div class="glass-card overflow-hidden hover:border-fs-cyan hover:border-opacity-40 transition-all duration-200 cursor-pointer group"
+                 (click)="selectedSpot.set(spot)">
+              <div class="relative overflow-hidden bg-fs-navy" style="aspect-ratio: 16/9;">
+                <img [src]="spot.imageUrl" [alt]="spot.registration || spot.icao24"
+                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-60"></div>
+                <div class="absolute top-2 left-2">
+                  <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-fs-cyan text-fs-dark">
+                    {{ spot.icao24.toUpperCase() }}
+                  </span>
+                </div>
+              </div>
+              <div class="p-3">
+                <p class="text-fs-text font-semibold text-sm truncate">{{ spot.registration || spot.icao24.toUpperCase() }}</p>
+                <p class="text-fs-muted text-xs truncate mt-0.5">{{ spot.aircraftModel || spot.airline || 'Bilinmiyor' }}</p>
+                <div class="flex items-center justify-between mt-2">
+                  <span class="text-xs text-fs-muted font-mono">{{ formatDate(spot.createdAt) }}</span>
+                  @if (spot.altitude) {
+                    <span class="text-xs font-mono text-fs-cyan">{{ formatAlt(spot.altitude) }}</span>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (totalPages() > 1) {
+          <div class="flex items-center justify-center gap-4 mt-10">
+            <button (click)="prevPage()" [disabled]="page() === 0"
+                    class="btn-secondary px-4 py-2 text-sm disabled:opacity-40">← Önceki</button>
+            <span class="text-fs-muted text-sm font-mono">{{ page() + 1 }} / {{ totalPages() }}</span>
+            <button (click)="nextPage()" [disabled]="page() === totalPages() - 1"
+                    class="btn-secondary px-4 py-2 text-sm disabled:opacity-40">Sonraki →</button>
+          </div>
+        }
+      }
+    }
+  </div>
+</div>
+
+<!-- Spot Modal -->
+@if (selectedSpot()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-60 backdrop-blur-sm"
+       (click)="selectedSpot.set(null)">
+    <div class="glass-card w-full max-w-lg overflow-hidden glow-cyan animate-slideUp"
+         (click)="$event.stopPropagation()">
+      <div class="relative" style="aspect-ratio: 16/9;">
+        <img [src]="selectedSpot()!.imageUrl" class="w-full h-full object-cover">
+        <button (click)="selectedSpot.set(null)"
+                class="absolute top-3 right-3 w-8 h-8 rounded-lg bg-black bg-opacity-60 flex items-center justify-center">
+          <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5">
+        <div class="flex items-start justify-between mb-3">
+          <div>
+            <h2 class="text-lg font-bold text-fs-text">{{ selectedSpot()!.registration || selectedSpot()!.icao24.toUpperCase() }}</h2>
+            <p class="text-fs-muted text-sm">{{ selectedSpot()!.aircraftModel || selectedSpot()!.airline || 'Bilinmiyor' }}</p>
+          </div>
+          <span class="font-mono text-xs px-2 py-1 bg-fs-cyan bg-opacity-15 text-fs-cyan rounded border border-fs-cyan border-opacity-30">
+            {{ selectedSpot()!.icao24.toUpperCase() }}
+          </span>
+        </div>
+        <p class="text-xs text-fs-muted font-mono mb-3">{{ formatDate(selectedSpot()!.createdAt) }}</p>
+        @if (selectedSpot()!.notes) {
+          <div class="bg-fs-navy rounded-lg p-3 border border-fs-border">
+            <p class="text-xs text-fs-muted uppercase tracking-wider mb-1.5">Notlar</p>
+            <p class="text-sm text-fs-text">{{ selectedSpot()!.notes }}</p>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}

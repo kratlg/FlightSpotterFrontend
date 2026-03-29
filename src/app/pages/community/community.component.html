@@ -1,0 +1,171 @@
+<div class="min-h-[calc(100vh-57px)] py-10 px-4 page-enter">
+  <div class="max-w-6xl mx-auto">
+
+    <!-- Header -->
+    <div class="mb-8">
+      <h1 class="text-3xl font-bold text-fs-text">Community</h1>
+      <p class="text-fs-muted text-sm mt-1">
+        Tüm spotterlerin koleksiyonları —
+        @if (!loading()) {
+          <span class="font-mono text-fs-cyan">{{ totalElements() }}</span> spot
+        }
+      </p>
+    </div>
+
+    <!-- Loading skeleton -->
+    @if (loading()) {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        @for (i of [1,2,3,4,5,6]; track i) {
+          <div class="glass-card overflow-hidden animate-pulse">
+            <div class="bg-fs-navy aspect-video"></div>
+            <div class="p-4 space-y-2">
+              <div class="h-4 bg-fs-navy rounded w-3/4"></div>
+              <div class="h-3 bg-fs-navy rounded w-1/2"></div>
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (error()) {
+      <div class="flex flex-col items-center py-20 gap-4">
+        <p class="text-fs-muted">{{ error() }}</p>
+        <button (click)="loadFeed()" class="btn-secondary">Tekrar Dene</button>
+      </div>
+    } @else if (spots().length === 0) {
+      <div class="flex flex-col items-center py-24 gap-4 text-center">
+        <svg class="w-16 h-16 text-fs-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/>
+        </svg>
+        <p class="text-fs-muted">Henüz hiç spot yok. İlk sen ol!</p>
+        <a routerLink="/spot" class="btn-primary">Spot Ekle</a>
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        @for (spot of spots(); track spot.id) {
+          <div class="glass-card overflow-hidden hover:border-fs-cyan hover:border-opacity-40 transition-all duration-200 group cursor-pointer"
+               (click)="selectedSpot.set(spot)">
+
+            <!-- Image -->
+            <div class="relative overflow-hidden bg-fs-navy" style="aspect-ratio: 16/9;">
+              <img [src]="spot.imageUrl" [alt]="spot.registration || spot.icao24"
+                   class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-70"></div>
+
+              <!-- ICAO badge -->
+              <div class="absolute top-2 left-2">
+                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-fs-cyan text-fs-dark">
+                  {{ spot.icao24.toUpperCase() }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Info -->
+            <div class="p-4">
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div class="min-w-0">
+                  <p class="text-fs-text font-semibold text-sm truncate">
+                    {{ spot.registration || spot.icao24.toUpperCase() }}
+                  </p>
+                  <p class="text-fs-muted text-xs truncate">{{ spot.aircraftModel || spot.airline || 'Bilinmiyor' }}</p>
+                </div>
+                @if (spot.altitude) {
+                  <span class="text-xs font-mono text-fs-cyan flex-shrink-0">{{ formatAlt(spot.altitude) }}</span>
+                }
+              </div>
+
+              <!-- Spotter info -->
+              <div class="flex items-center justify-between mt-3 pt-3 border-t border-fs-border">
+                <a [routerLink]="['/profile', spot.userId]"
+                   (click)="$event.stopPropagation()"
+                   class="flex items-center gap-2 hover:text-fs-cyan transition-colors group/user">
+                  <div class="w-6 h-6 rounded-full bg-fs-cyan bg-opacity-15 flex items-center justify-center flex-shrink-0">
+                    <span class="text-xs text-fs-cyan font-bold">{{ (spot.displayName || spot.username)[0].toUpperCase() }}</span>
+                  </div>
+                  <span class="text-xs text-fs-muted group-hover/user:text-fs-cyan transition-colors truncate">
+                    {{ spot.displayName || spot.username }}
+                  </span>
+                </a>
+                <span class="text-xs text-fs-muted font-mono flex-shrink-0">{{ formatDate(spot.createdAt) }}</span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Pagination -->
+      @if (totalPages() > 1) {
+        <div class="flex items-center justify-center gap-4 mt-10">
+          <button (click)="prevPage()" [disabled]="page() === 0"
+                  class="btn-secondary px-4 py-2 text-sm disabled:opacity-40">← Önceki</button>
+          <span class="text-fs-muted text-sm font-mono">{{ page() + 1 }} / {{ totalPages() }}</span>
+          <button (click)="nextPage()" [disabled]="page() === totalPages() - 1"
+                  class="btn-secondary px-4 py-2 text-sm disabled:opacity-40">Sonraki →</button>
+        </div>
+      }
+    }
+  </div>
+</div>
+
+<!-- Spot Detail Modal -->
+@if (selectedSpot()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-60 backdrop-blur-sm"
+       (click)="selectedSpot.set(null)">
+    <div class="glass-card w-full max-w-lg overflow-hidden glow-cyan animate-slideUp"
+         (click)="$event.stopPropagation()">
+
+      <div class="relative" style="aspect-ratio: 16/9;">
+        <img [src]="selectedSpot()!.imageUrl" [alt]="selectedSpot()!.registration"
+             class="w-full h-full object-cover">
+        <button (click)="selectedSpot.set(null)"
+                class="absolute top-3 right-3 w-8 h-8 rounded-lg bg-black bg-opacity-60 flex items-center justify-center">
+          <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-fs-text">{{ selectedSpot()!.registration || selectedSpot()!.icao24.toUpperCase() }}</h2>
+            <p class="text-fs-muted text-sm">{{ selectedSpot()!.aircraftModel || selectedSpot()!.airline || 'Bilinmiyor' }}</p>
+          </div>
+          <span class="text-xs font-mono px-2 py-1 bg-fs-cyan bg-opacity-15 text-fs-cyan rounded border border-fs-cyan border-opacity-30">
+            {{ selectedSpot()!.icao24.toUpperCase() }}
+          </span>
+        </div>
+
+        <!-- Spotter & share -->
+        <div class="flex items-center justify-between py-3 px-3 bg-fs-navy rounded-lg border border-fs-border mb-4">
+          <a [routerLink]="['/profile', selectedSpot()!.userId]" (click)="selectedSpot.set(null)"
+             class="flex items-center gap-2 hover:text-fs-cyan transition-colors">
+            <div class="w-8 h-8 rounded-full bg-fs-cyan bg-opacity-15 flex items-center justify-center">
+              <span class="text-sm text-fs-cyan font-bold">
+                {{ (selectedSpot()!.displayName || selectedSpot()!.username)[0].toUpperCase() }}
+              </span>
+            </div>
+            <div>
+              <p class="text-fs-text text-sm font-medium">{{ selectedSpot()!.displayName || selectedSpot()!.username }}</p>
+              <p class="text-fs-muted text-xs">{{ formatDate(selectedSpot()!.createdAt) }}</p>
+            </div>
+          </a>
+          <button (click)="copyProfileLink(selectedSpot()!.userId)"
+                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-fs-border text-fs-muted hover:text-fs-cyan hover:border-fs-cyan transition-all text-xs">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+            </svg>
+            Paylaş
+          </button>
+        </div>
+
+        @if (selectedSpot()!.notes) {
+          <div class="bg-fs-navy rounded-lg p-3 border border-fs-border">
+            <p class="text-xs text-fs-muted uppercase tracking-wider mb-1.5">Notlar</p>
+            <p class="text-sm text-fs-text leading-relaxed">{{ selectedSpot()!.notes }}</p>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}

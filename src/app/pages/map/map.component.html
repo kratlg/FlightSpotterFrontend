@@ -1,0 +1,99 @@
+<div class="relative w-full page-enter" style="height: calc(100vh - 57px);">
+
+  <!-- Map Container -->
+  <div #mapContainer class="w-full h-full"></div>
+
+  <!-- HUD Overlay: Top Stats -->
+  <div class="absolute top-4 left-4 z-[1000] flex flex-col gap-2">
+    <!-- Live indicator -->
+    <div class="glass-card px-4 py-2.5 flex items-center gap-3 glow-cyan">
+      <div class="relative flex items-center">
+        <div class="w-2.5 h-2.5 rounded-full bg-fs-cyan animate-pulse"></div>
+        <div class="absolute inset-0 rounded-full bg-fs-cyan opacity-30 animate-ping"></div>
+      </div>
+      <span class="text-xs font-mono text-fs-cyan tracking-widest uppercase">LIVE</span>
+      <span class="text-xs text-fs-muted font-mono">{{ formatTime(lastUpdate()) }}</span>
+    </div>
+
+    <!-- Flight counter -->
+    @if (!loading()) {
+      <div class="glass-card px-4 py-2 flex items-center gap-2">
+        <svg class="w-4 h-4 text-fs-blue" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 2L6 10h3v7l-3 1.5V21l6-2 6 2v-2.5L15 17v-7h3L12 2z"/>
+        </svg>
+        <span class="font-mono text-sm text-fs-text">{{ flightCount() | number }}</span>
+        <span class="text-xs text-fs-muted">aircraft tracked</span>
+      </div>
+    }
+
+    <!-- Error banner -->
+    @if (error()) {
+      <div class="glass-card px-4 py-2 flex items-center gap-2 border-fs-red border-opacity-50">
+        <svg class="w-4 h-4 text-fs-red flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        </svg>
+        <span class="text-xs text-fs-red">{{ error() }}</span>
+      </div>
+    }
+  </div>
+
+  <!-- Refresh countdown -->
+  <div class="absolute top-4 right-4 z-[1000] glass-card px-3 py-2 flex items-center gap-2">
+    <svg class="w-3 h-3 text-fs-muted animate-spin" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+      <path class="opacity-75" fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+    </svg>
+    <span class="text-xs text-fs-muted font-mono">Auto-refresh 30s</span>
+  </div>
+
+  <!-- Loading overlay -->
+  @if (loading()) {
+    <div class="absolute inset-0 z-[999] flex flex-col items-center justify-center bg-fs-dark bg-opacity-80 backdrop-blur-sm">
+      <div class="flex flex-col items-center gap-6">
+        <!-- Radar animation -->
+        <div class="relative w-24 h-24">
+          <div class="absolute inset-0 rounded-full border border-fs-cyan opacity-20"></div>
+          <div class="absolute inset-2 rounded-full border border-fs-cyan opacity-15"></div>
+          <div class="absolute inset-4 rounded-full border border-fs-cyan opacity-10"></div>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <div class="w-px h-12 bg-gradient-to-t from-fs-cyan to-transparent origin-bottom radar-sweep"></div>
+          </div>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <div class="w-2 h-2 rounded-full bg-fs-cyan"></div>
+          </div>
+        </div>
+        <div class="text-center">
+          <p class="text-fs-cyan font-mono text-sm tracking-widest uppercase animate-pulse">Scanning airspace...</p>
+          <p class="text-fs-muted text-xs mt-1">Fetching live flight data</p>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Aircraft Detail Panel -->
+  @if (selectedFlight()) {
+    <app-aircraft-detail-panel
+      [flight]="selectedFlight()!"
+      [detail]="selectedDetail()"
+      [loading]="detailLoading()"
+      [isLoggedIn]="auth.isLoggedIn()"
+      (close)="closePanel()">
+    </app-aircraft-detail-panel>
+  }
+
+  <!-- Spot CTA (bottom) -->
+  @if (!auth.isLoggedIn()) {
+    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-[1000]">
+      <div class="glass-card px-6 py-4 flex items-center gap-4 glow-cyan">
+        <svg class="w-5 h-5 text-fs-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+        </svg>
+        <span class="text-fs-text text-sm">Sign in to start spotting aircraft</span>
+        <a routerLink="/register" class="btn-primary text-xs py-1.5 px-4">Join Free</a>
+      </div>
+    </div>
+  }
+</div>
