@@ -43,15 +43,13 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         @for (spot of spots(); track spot.id) {
           <div class="glass-card overflow-hidden hover:border-fs-cyan hover:border-opacity-40 transition-all duration-200 group cursor-pointer"
-               (click)="selectedSpot.set(spot)">
+               (click)="openSpot(spot)">
 
             <!-- Image -->
             <div class="relative overflow-hidden bg-fs-navy" style="aspect-ratio: 16/9;">
               <img [src]="spot.imageUrl" [alt]="spot.registration || spot.icao24"
                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
               <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-70"></div>
-
-              <!-- ICAO badge -->
               <div class="absolute top-2 left-2">
                 <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-fs-cyan text-fs-dark">
                   {{ spot.icao24.toUpperCase() }}
@@ -106,65 +104,150 @@
   </div>
 </div>
 
-<!-- Spot Detail Modal -->
+<!-- Spot Detail Modal with Comments -->
 @if (selectedSpot()) {
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-60 backdrop-blur-sm"
-       (click)="selectedSpot.set(null)">
-    <div class="glass-card w-full max-w-lg overflow-hidden glow-cyan animate-slideUp"
+       (click)="closeSpot()">
+    <div class="glass-card w-full max-w-2xl overflow-hidden glow-cyan animate-slideUp flex flex-col max-h-[90vh]"
          (click)="$event.stopPropagation()">
 
-      <div class="relative" style="aspect-ratio: 16/9;">
+      <!-- Photo -->
+      <div class="relative flex-shrink-0" style="aspect-ratio: 16/9;">
         <img [src]="selectedSpot()!.imageUrl" [alt]="selectedSpot()!.registration"
              class="w-full h-full object-cover">
-        <button (click)="selectedSpot.set(null)"
-                class="absolute top-3 right-3 w-8 h-8 rounded-lg bg-black bg-opacity-60 flex items-center justify-center">
+        <button (click)="closeSpot()"
+                class="absolute top-3 right-3 w-8 h-8 rounded-lg bg-black bg-opacity-60 flex items-center justify-center hover:bg-opacity-80 transition-all">
           <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
         </button>
       </div>
 
-      <div class="p-5">
-        <div class="flex items-start justify-between mb-4">
-          <div>
-            <h2 class="text-lg font-bold text-fs-text">{{ selectedSpot()!.registration || selectedSpot()!.icao24.toUpperCase() }}</h2>
-            <p class="text-fs-muted text-sm">{{ selectedSpot()!.aircraftModel || selectedSpot()!.airline || 'Bilinmiyor' }}</p>
-          </div>
-          <span class="text-xs font-mono px-2 py-1 bg-fs-cyan bg-opacity-15 text-fs-cyan rounded border border-fs-cyan border-opacity-30">
-            {{ selectedSpot()!.icao24.toUpperCase() }}
-          </span>
-        </div>
+      <!-- Scrollable content -->
+      <div class="overflow-y-auto flex-1">
+        <div class="p-5">
 
-        <!-- Spotter & share -->
-        <div class="flex items-center justify-between py-3 px-3 bg-fs-navy rounded-lg border border-fs-border mb-4">
-          <a [routerLink]="['/profile', selectedSpot()!.userId]" (click)="selectedSpot.set(null)"
-             class="flex items-center gap-2 hover:text-fs-cyan transition-colors">
-            <div class="w-8 h-8 rounded-full bg-fs-cyan bg-opacity-15 flex items-center justify-center">
-              <span class="text-sm text-fs-cyan font-bold">
-                {{ (selectedSpot()!.displayName || selectedSpot()!.username)[0].toUpperCase() }}
-              </span>
-            </div>
+          <!-- Aircraft info -->
+          <div class="flex items-start justify-between mb-4">
             <div>
-              <p class="text-fs-text text-sm font-medium">{{ selectedSpot()!.displayName || selectedSpot()!.username }}</p>
-              <p class="text-fs-muted text-xs">{{ formatDate(selectedSpot()!.createdAt) }}</p>
+              <h2 class="text-lg font-bold text-fs-text">{{ selectedSpot()!.registration || selectedSpot()!.icao24.toUpperCase() }}</h2>
+              <p class="text-fs-muted text-sm">{{ selectedSpot()!.aircraftModel || selectedSpot()!.airline || 'Bilinmiyor' }}</p>
             </div>
-          </a>
-          <button (click)="copyProfileLink(selectedSpot()!.userId)"
-                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-fs-border text-fs-muted hover:text-fs-cyan hover:border-fs-cyan transition-all text-xs">
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
-            </svg>
-            Paylaş
-          </button>
-        </div>
-
-        @if (selectedSpot()!.notes) {
-          <div class="bg-fs-navy rounded-lg p-3 border border-fs-border">
-            <p class="text-xs text-fs-muted uppercase tracking-wider mb-1.5">Notlar</p>
-            <p class="text-sm text-fs-text leading-relaxed">{{ selectedSpot()!.notes }}</p>
+            <span class="text-xs font-mono px-2 py-1 bg-fs-cyan bg-opacity-15 text-fs-cyan rounded border border-fs-cyan border-opacity-30">
+              {{ selectedSpot()!.icao24.toUpperCase() }}
+            </span>
           </div>
-        }
+
+          <!-- Spotter & share -->
+          <div class="flex items-center justify-between py-3 px-3 bg-fs-navy rounded-lg border border-fs-border mb-4">
+            <a [routerLink]="['/profile', selectedSpot()!.userId]" (click)="closeSpot()"
+               class="flex items-center gap-2 hover:text-fs-cyan transition-colors">
+              <div class="w-8 h-8 rounded-full bg-fs-cyan bg-opacity-15 flex items-center justify-center flex-shrink-0">
+                <span class="text-sm text-fs-cyan font-bold">
+                  {{ (selectedSpot()!.displayName || selectedSpot()!.username)[0].toUpperCase() }}
+                </span>
+              </div>
+              <div>
+                <p class="text-fs-text text-sm font-medium">{{ selectedSpot()!.displayName || selectedSpot()!.username }}</p>
+                <p class="text-fs-muted text-xs">{{ formatDate(selectedSpot()!.createdAt) }}</p>
+              </div>
+            </a>
+            <button (click)="copyProfileLink(selectedSpot()!.userId)"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-fs-border text-fs-muted hover:text-fs-cyan hover:border-fs-cyan transition-all text-xs">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+              </svg>
+              Paylaş
+            </button>
+          </div>
+
+          @if (selectedSpot()!.notes) {
+            <div class="bg-fs-navy rounded-lg p-3 border border-fs-border mb-4">
+              <p class="text-xs text-fs-muted uppercase tracking-wider mb-1.5">Notlar</p>
+              <p class="text-sm text-fs-text leading-relaxed">{{ selectedSpot()!.notes }}</p>
+            </div>
+          }
+
+          <!-- Comments section -->
+          <div class="border-t border-fs-border pt-4">
+            <p class="text-sm font-semibold text-fs-text mb-3 flex items-center gap-2">
+              <svg class="w-4 h-4 text-fs-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+              </svg>
+              Yorumlar
+              @if (!commentsLoading()) {
+                <span class="text-xs font-mono text-fs-muted">({{ comments().length }})</span>
+              }
+            </p>
+
+            <!-- Comment list -->
+            @if (commentsLoading()) {
+              <div class="flex justify-center py-4">
+                <div class="spinner"></div>
+              </div>
+            } @else if (comments().length === 0) {
+              <p class="text-fs-muted text-sm text-center py-4">Henüz yorum yok. İlk yorumu yap!</p>
+            } @else {
+              <div class="space-y-3 mb-4 max-h-48 overflow-y-auto pr-1">
+                @for (comment of comments(); track comment.id) {
+                  <div class="flex gap-2.5 group/comment">
+                    <div class="w-7 h-7 rounded-full bg-fs-cyan bg-opacity-15 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <span class="text-xs text-fs-cyan font-bold">
+                        {{ (comment.displayName || comment.username)[0].toUpperCase() }}
+                      </span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-baseline gap-2 flex-wrap">
+                        <span class="text-xs font-semibold text-fs-text">{{ comment.displayName || comment.username }}</span>
+                        <span class="text-xs text-fs-muted font-mono">{{ formatCommentTime(comment.createdAt) }}</span>
+                      </div>
+                      <p class="text-sm text-fs-text leading-relaxed break-words">{{ comment.content }}</p>
+                    </div>
+                    @if (isOwnComment(comment)) {
+                      <button (click)="deleteComment(comment.id)"
+                              class="opacity-0 group-hover/comment:opacity-100 transition-opacity flex-shrink-0 mt-0.5 p-1 rounded hover:bg-red-500 hover:bg-opacity-20 text-fs-muted hover:text-red-400">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Add comment -->
+            @if (auth.isLoggedIn()) {
+              <div class="flex gap-2 mt-3">
+                <input
+                  [ngModel]="newComment()"
+                  (ngModelChange)="newComment.set($event)"
+                  (keydown.enter)="submitComment()"
+                  placeholder="Yorum yaz..."
+                  maxlength="500"
+                  class="fs-input flex-1 text-sm py-2 px-3"
+                  [disabled]="submitting()">
+                <button (click)="submitComment()"
+                        [disabled]="!newComment().trim() || submitting()"
+                        class="btn-primary px-4 py-2 text-sm flex-shrink-0 disabled:opacity-40">
+                  @if (submitting()) {
+                    <span class="inline-block w-4 h-4 border-2 border-fs-dark border-t-transparent rounded-full animate-spin"></span>
+                  } @else {
+                    Gönder
+                  }
+                </button>
+              </div>
+            } @else {
+              <div class="mt-3 text-center">
+                <a routerLink="/login" (click)="closeSpot()"
+                   class="text-fs-cyan text-sm hover:underline">Yorum yapmak için giriş yap</a>
+              </div>
+            }
+          </div>
+
+        </div>
       </div>
     </div>
   </div>
