@@ -8,11 +8,12 @@ import * as L from 'leaflet';
 import { Subject, takeUntil } from 'rxjs';
 import { FlightService } from '../../core/services/flight.service';
 import { AuthService } from '../../core/services/auth.service';
+import { FavoriteService } from '../../core/services/favorite.service';
 import { Flight, AircraftDetail } from '../../models/flight.model';
 import { AircraftDetailPanelComponent } from '../../shared/aircraft-detail-panel/aircraft-detail-panel.component';
 
 const MAX_MARKERS = 1500;
-const REFRESH_INTERVAL = 30000;
+const REFRESH_INTERVAL = 60000;
 const HEADING_THRESHOLD = 5;
 
 @Component({
@@ -25,6 +26,7 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   @ViewChild('mapContainer') mapContainer!: ElementRef;
 
   private flightService = inject(FlightService);
+  private favoriteService = inject(FavoriteService);
   auth = inject(AuthService);
 
   private map!: L.Map;
@@ -32,9 +34,9 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   private routeGroup: L.LayerGroup | null = null;
   private destroy$ = new Subject<void>();
   private refreshTimer?: ReturnType<typeof setInterval>;
-
-  // Tüm çekilen uçuşlar bellekte tutulur
   private allFlights: Flight[] = [];
+
+  favoriteIcaos = new Set<string>();
 
   selectedFlight = signal<Flight | null>(null);
   selectedDetail = signal<AircraftDetail | null>(null);
@@ -48,6 +50,10 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     this.initMap();
     this.fetchFlights();
     this.refreshTimer = setInterval(() => this.fetchFlights(), REFRESH_INTERVAL);
+
+    if (this.auth.isLoggedIn()) {
+      this.loadFavorites();
+    }
   }
 
   ngOnDestroy(): void {
@@ -55,6 +61,24 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     this.destroy$.complete();
     clearInterval(this.refreshTimer);
     this.map?.remove();
+  }
+
+  private loadFavorites(): void {
+    this.favoriteService.getFavorites()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (icaos) => {
+          this.favoriteIcaos = new Set(icaos);
+          // Mevcut markerleri favori rengine güncelle
+          this.favoriteIcaos.forEach(icao24 => {
+            const entry = this.markers.get(icao24);
+            if (entry) {
+              const isSelected = this.selectedFlight()?.icao24 === icao24;
+              entry.marker.setIcon(this.createAircraftIcon(entry.heading, isSelected, true));
+            }
+          });
+        }
+      });
   }
 
   private initMap(): void {
@@ -73,16 +97,13 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       keepBuffer: 2
     }).addTo(this.map);
 
-    // Harita hareket edince API'ye gitme — bellekteki veriyi filtrele
     this.map.on('moveend zoomend', () => this.renderVisibleFlights());
-
     this.map.on('click', () => {
       this.selectedFlight.set(null);
       this.selectedDetail.set(null);
     });
   }
 
-  // Sadece 30s'de bir API'ye gider
   private fetchFlights(): void {
     this.flightService.getLiveFlights()
       .pipe(takeUntil(this.destroy$))
@@ -98,12 +119,11 @@ export class MapComponent implements AfterViewInit, OnDestroy {
         },
         error: () => {
           this.loading.set(false);
-          this.error.set('Uçuş verisi alınamadı. 30s sonra tekrar denenecek.');
+          this.error.set('Uçuş verisi alınamadı. 60s sonra tekrar denenecek.');
         }
       });
   }
 
-  // Harita taşındığında veya veri geldiğinde — sadece görünen alandakileri göster
   private renderVisibleFlights(): void {
     const bounds = this.map.getBounds();
     const visible = this.allFlights
@@ -117,7 +137,6 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   private updateMarkers(flights: Flight[]): void {
     const visibleIcaos = new Set(flights.map(f => f.icao24));
 
-    // Görünmeyenleri kaldır
     this.markers.forEach((entry, icao24) => {
       if (!visibleIcaos.has(icao24)) {
         entry.marker.remove();
@@ -125,7 +144,6 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       }
     });
 
-    // Chunk'lara bölerek ekle — UI'ı bloke etme
     let i = 0;
     const chunkSize = 150;
 
@@ -143,17 +161,18 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   private addOrUpdateMarker(flight: Flight): void {
     const existing = this.markers.get(flight.icao24);
     const heading = flight.trueTrack ?? 0;
+    const isFav = this.favoriteIcaos.has(flight.icao24);
+    const isSelected = this.selectedFlight()?.icao24 === flight.icao24;
 
     if (existing) {
       existing.marker.setLatLng([flight.latitude, flight.longitude]);
       if (Math.abs(existing.heading - heading) > HEADING_THRESHOLD) {
-        const isSelected = this.selectedFlight()?.icao24 === flight.icao24;
-        existing.marker.setIcon(this.createAircraftIcon(heading, isSelected));
+        existing.marker.setIcon(this.createAircraftIcon(heading, isSelected, isFav));
         existing.heading = heading;
       }
     } else {
       const marker = L.marker([flight.latitude, flight.longitude], {
-        icon: this.createAircraftIcon(heading, false),
+        icon: this.createAircraftIcon(heading, false, isFav),
         title: flight.callsign || flight.icao24
       });
       marker.on('click', (e) => {
@@ -165,21 +184,44 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private createAircraftIcon(heading: number, selected: boolean): L.DivIcon {
-    const color = selected ? '#f97316' : '#00d4ff';
-    const glow = selected
-      ? 'drop-shadow(0 0 8px rgba(249,115,22,1))'
-      : 'drop-shadow(0 0 4px rgba(0,212,255,0.7))';
+  private createAircraftIcon(heading: number, selected: boolean, favorite: boolean): L.DivIcon {
+    let color: string;
+    let glowColor: string;
+    let size: number;
+
+    if (favorite && selected) {
+      color = '#FFD700';
+      glowColor = 'rgba(255,215,0,1)';
+      size = 26;
+    } else if (favorite) {
+      color = '#FFD700';
+      glowColor = 'rgba(255,215,0,0.85)';
+      size = 24;
+    } else if (selected) {
+      color = '#f97316';
+      glowColor = 'rgba(249,115,22,1)';
+      size = 24;
+    } else {
+      color = '#00d4ff';
+      glowColor = 'rgba(0,212,255,0.6)';
+      size = 20;
+    }
+
+    const glowRadius = favorite ? 8 : selected ? 8 : 3;
+    const filter = `drop-shadow(0 0 ${glowRadius}px ${glowColor})`;
+
+    // Gerçekçi üstten görünüm uçak ikonu (Material Design flight icon)
+    const svg = `<svg width="${size}" height="${size}" viewBox="0 0 24 24"
+      style="transform:rotate(${heading}deg);filter:${filter};transform-origin:center"
+      fill="${color}" xmlns="http://www.w3.org/2000/svg">
+      <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+    </svg>`;
 
     return L.divIcon({
-      html: `<svg width="22" height="22" viewBox="0 0 24 24"
-               style="transform:rotate(${heading}deg);filter:${glow};transform-origin:center"
-               fill="${color}" xmlns="http://www.w3.org/2000/svg">
-               <path d="M12 2L6 10h3v7l-3 1.5V21l6-2 6 2v-2.5L15 17v-7h3L12 2z"/>
-             </svg>`,
+      html: svg,
       className: '',
-      iconSize: [22, 22],
-      iconAnchor: [11, 11]
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2]
     });
   }
 
@@ -187,14 +229,14 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     const prev = this.selectedFlight();
     if (prev) {
       const e = this.markers.get(prev.icao24);
-      if (e) e.marker.setIcon(this.createAircraftIcon(e.heading, false));
+      if (e) e.marker.setIcon(this.createAircraftIcon(e.heading, false, this.favoriteIcaos.has(prev.icao24)));
     }
 
     this.selectedFlight.set(flight);
     this.selectedDetail.set(null);
 
     const entry = this.markers.get(flight.icao24);
-    if (entry) entry.marker.setIcon(this.createAircraftIcon(entry.heading, true));
+    if (entry) entry.marker.setIcon(this.createAircraftIcon(entry.heading, true, this.favoriteIcaos.has(flight.icao24)));
 
     this.clearRoute();
     this.detailLoading.set(true);
@@ -224,14 +266,40 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  private drawRoute(detail: import('../../models/flight.model').AircraftDetail): void {
+  onToggleFavorite(): void {
+    const flight = this.selectedFlight();
+    if (!flight) return;
+
+    const icao24 = flight.icao24;
+    const isFav = this.favoriteIcaos.has(icao24);
+
+    if (isFav) {
+      this.favoriteService.removeFavorite(icao24).subscribe(() => {
+        this.favoriteIcaos.delete(icao24);
+        this.refreshMarkerIcon(icao24, true);
+      });
+    } else {
+      this.favoriteService.addFavorite(icao24).subscribe(() => {
+        this.favoriteIcaos.add(icao24);
+        this.refreshMarkerIcon(icao24, true);
+      });
+    }
+  }
+
+  private refreshMarkerIcon(icao24: string, selected: boolean): void {
+    const entry = this.markers.get(icao24);
+    if (entry) {
+      entry.marker.setIcon(this.createAircraftIcon(entry.heading, selected, this.favoriteIcaos.has(icao24)));
+    }
+  }
+
+  private drawRoute(detail: AircraftDetail): void {
     this.clearRoute();
     const { origin, destination } = detail;
     if (!origin?.latitude || !destination?.latitude) return;
 
     this.routeGroup = L.layerGroup().addTo(this.map);
 
-    // Dashed route line: kalkış → uçak → varış
     L.polyline([
       [origin.latitude, origin.longitude!],
       [detail.latitude!, detail.longitude!],
@@ -243,13 +311,11 @@ export class MapComponent implements AfterViewInit, OnDestroy {
       dashArray: '10, 8'
     }).addTo(this.routeGroup);
 
-    // Kalkış havalimanı (yeşil)
     L.circleMarker([origin.latitude, origin.longitude!], {
       radius: 7, color: '#10b981', fillColor: '#10b981', fillOpacity: 0.9, weight: 2
     }).bindTooltip(`✈ ${origin.iataCode ?? origin.icaoCode} — ${origin.name}`, { permanent: false })
       .addTo(this.routeGroup);
 
-    // Varış havalimanı (turuncu)
     L.circleMarker([destination.latitude, destination.longitude!], {
       radius: 7, color: '#f97316', fillColor: '#f97316', fillOpacity: 0.9, weight: 2
     }).bindTooltip(`🏁 ${destination.iataCode ?? destination.icaoCode} — ${destination.name}`, { permanent: false })
@@ -265,11 +331,16 @@ export class MapComponent implements AfterViewInit, OnDestroy {
     const prev = this.selectedFlight();
     if (prev) {
       const e = this.markers.get(prev.icao24);
-      if (e) e.marker.setIcon(this.createAircraftIcon(e.heading, false));
+      if (e) e.marker.setIcon(this.createAircraftIcon(e.heading, false, this.favoriteIcaos.has(prev.icao24)));
     }
     this.selectedFlight.set(null);
     this.selectedDetail.set(null);
     this.clearRoute();
+  }
+
+  isFavoriteSelected(): boolean {
+    const f = this.selectedFlight();
+    return f ? this.favoriteIcaos.has(f.icao24) : false;
   }
 
   formatTime(date: Date | null): string {

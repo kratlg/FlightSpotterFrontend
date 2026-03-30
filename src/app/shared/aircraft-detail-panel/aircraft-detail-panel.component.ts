@@ -1,8 +1,7 @@
-import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Flight, AircraftDetail } from '../../models/flight.model';
-import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-aircraft-detail-panel',
@@ -15,7 +14,9 @@ export class AircraftDetailPanelComponent {
   @Input() detail: AircraftDetail | null = null;
   @Input() loading = false;
   @Input() isLoggedIn = false;
+  @Input() isFavorite = false;
   @Output() close = new EventEmitter<void>();
+  @Output() toggleFavorite = new EventEmitter<void>();
 
   activePhoto = 0;
 
