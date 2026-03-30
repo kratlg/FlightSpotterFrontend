@@ -79,7 +79,9 @@
       [detail]="selectedDetail()"
       [loading]="detailLoading()"
       [isLoggedIn]="auth.isLoggedIn()"
-      (close)="closePanel()">
+      [isFavorite]="isFavoriteSelected()"
+      (close)="closePanel()"
+      (toggleFavorite)="onToggleFavorite()">
     </app-aircraft-detail-panel>
   }
 
